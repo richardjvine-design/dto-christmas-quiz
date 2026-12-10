@@ -3,7 +3,8 @@ import { QUESTIONS, ROUNDS, TOTAL, BONUS, validAnswer, isRight, standings } from
 import { createBackend, SERVER_TIME, atMillis } from './backends.js';
 import { FIREBASE_CONFIG, SANTA } from './config.js';
 
-const P = new URLSearchParams(location.search);
+// Tolerate stray punctuation pasted onto links, e.g. "?host." or "?join=123456."
+const P = new URLSearchParams([...new URLSearchParams(location.search)].map(([k, v]) => [k.replace(/[^\w]+$/, ''), v.replace(/[^\w]+$/, '')]));
 const LOCAL = P.has('local'), FAST = LOCAL && P.has('fast');
 const ROLE = P.has('host') ? 'host' : P.get('screen') ? 'screen' : 'player';
 const NS = LOCAL ? 'local' : 'live';
