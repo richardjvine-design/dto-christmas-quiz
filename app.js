@@ -131,6 +131,7 @@ function stopSanta() { santaRun++; try { santaAudio?.pause(); speechSynthesis?.c
 /* ================= boot ================= */
 (async () => {
   drawLights(); sizeFx(); addEventListener('resize', sizeFx); requestAnimationFrame(fxLoop);
+  if (P.get('preview')) return previewBoot(P.get('preview'));
   try { backend = await createBackend({ local: LOCAL, config: FIREBASE_CONFIG }); }
   catch (e) { console.error(e); app.innerHTML = `<div class="phone"><div class="mid"><h1 class="ph-t">The sleigh won’t start</h1><p class="ph-p">We couldn’t reach the quiz. Check your internet connection, then refresh this page.</p><button class="big" onclick="location.reload()">Try again</button></div></div>`; return; }
   if (ROLE === 'host') hostBoot(); else if (ROLE === 'screen') screenBoot(P.get('screen')); else playerBoot();
@@ -583,6 +584,7 @@ function scoreUpdate(timing) {
 }
 async function hostCmd(cmd, val) {
   const g = V.g; if (!g || H.busy) return;
+  if (P.get('preview')) return toast('Preview only: buttons that change the game are switched off.');
   H.busy = true;
   try {
     const path = `games/${V.code}`;
@@ -677,4 +679,26 @@ function exportCsv() {
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a'); a.href = url; a.download = `DTO-Christmas-Quiz-${V.code}.csv`; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+/* =====================================================================
+   PREVIEW: any screen with sample data, no database. ?preview=ended | final | lobby | question | reveal
+   Add &phone for the phone version, e.g. ?preview=ended&phone
+   ===================================================================== */
+function previewBoot(kind) {
+  const names = ['Quiz Kringle', 'Elf Sheeran', 'Mince Spy', 'Tinsel Tom', 'Sleigh Queen', 'Jingle Belle', 'Figgy Pudding', 'Gingerbread Fred', 'Merry Mandy', 'Cracker Jack', 'Frosty Fiona', 'Bauble Bob', 'Yule Brynner', 'Prancer Pete', 'Snow Patrol Sam', 'Crimbo Kate', 'Holly Jolly', 'Dasher Dave', 'Comet Carla', 'Rich Vine'];
+  const top = names.map((n, i) => ({ p: 'p' + i, n, s: 21585 - i * 610 - (i * i * 7), r: i + 1, m: [2, -1, 1, 0, 3, -2, 0, 1, -1, 0][i % 10] }));
+  const phase = ['lobby', 'question', 'reveal', 'final', 'ended'].includes(kind) ? kind : 'ended';
+  const g = { phase, idx: 5, top, pc: 87, paused: false, openedAt: Date.now() + 4000, studyS: 0, secs: 25, fastest: { n: 'Mince Spy', ms: 1800 }, rightN: 61, answeredN: 80, auto: false, scores: { me: [16923, 4, 1180, 1, 6, 4] }, removed: [], revealAt: Date.now(), pausedAt: 0 };
+  if (P.has('phone')) {
+    me = { code: '123456', pid: 'me', k: '', name: 'Rich Vine', offset: 0 }; pg = g; pAns = { 5: { answer: 2, ms: 1800 } };
+    return renderPlayer(true);
+  }
+  V.code = '123456'; V.isHost = true; V.players = names.map((n, i) => ({ pid: 'p' + i, name: n, joinedAt: i }));
+  V.answers = Array.from({ length: 64 }, (_, i) => ({ pid: 'p' + (i % 20), idx: 5 }));
+  stageShell(); V.g = g;
+  if (phase === 'reveal') { V.g = { ...g, phase: 'question' }; renderStage(); V.lastTop = top.slice().sort(() => .5 - Math.random()); V.g = g; }
+  renderStage();
+  setInterval(tickStage, 250);
+  toast('Preview with sample names. Nothing is saved.', 5000);
 }
