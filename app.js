@@ -10,7 +10,10 @@ const ROLE = P.has('host') ? 'host' : P.get('screen') ? 'screen' : 'player';
 const NS = LOCAL ? 'local' : 'live';
 const REVEAL_MS = FAST ? 4000 : 20000;
 const secsOf = i => FAST ? Math.max(5, Math.round(QUESTIONS[i].seconds * 0.15)) : QUESTIONS[i].seconds;
-const studyOf = i => QUESTIONS[i].study ? (FAST ? 2 : QUESTIONS[i].study) : 0;
+// Every question opens with a short "Get ready" lead-in, so phones that hear about it a moment late still start level.
+// Answers are only accepted (and the speed clock only starts) once it ends. The memory tray uses its own study time.
+const LEAD_S = 4;
+const studyOf = i => QUESTIONS[i].study ? (FAST ? 2 : QUESTIONS[i].study) : (FAST ? 2 : LEAD_S);
 const MAX_PLAYERS = 250;
 
 const $ = s => document.querySelector(s);
@@ -136,7 +139,8 @@ const BAUBLE = (fill, inner = '') => `<svg class="bauble" viewBox="0 0 100 120" 
 const STRIPES = '<path d="M8 62q42 22 84 0M6 82q44 20 88 0" stroke="#fbf8f1" stroke-width="5" fill="none" opacity=".85"/>';
 const TICK = '<path d="M30 72l14 14 28-30" stroke="#fbf8f1" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
 const brandBar = right => `<div class="ph-brand"><span><b>DTO</b></span><span>${right}</span></div>`;
-const foot = () => `<div class="foot">${LOCAL ? 'Rehearsal mode · ' : ''}DTO Big Christmas Quiz</div>`;
+const lag = {};
+const foot = () => { const l = pg && lag[pg.idx]; return `<div class="foot">${LOCAL ? 'Rehearsal mode · ' : ''}DTO Big Christmas Quiz${l != null ? ` · <span title="How long this question took to reach this phone">signal ${l.toFixed(1)}s</span>` : ''}</div>`; };
 
 function playerBoot() {
   const join = (P.get('join') || '').replace(/\D/g, '').slice(0, 6);
@@ -177,11 +181,18 @@ function renderJoin(code, name) {
   });
 }
 function playerLeave() { unsubP?.(); unsubP = null; pstore.del(PKEY); me = null; pg = null; joinErr = ''; renderJoin('', store.get('dtoq-lastname') || ''); }
+let wake = null;
+async function keepAwake() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible' && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch {} }
+document.addEventListener('visibilitychange', () => { if (ROLE === 'player' && me) keepAwake(); });
+addEventListener('pointerdown', () => { if (ROLE === 'player' && me) keepAwake(); });
 function playerAttach() {
+  keepAwake();
   offset = me.offset || 0; pAns = pstore.get(ansKey()) || {};
   unsubP = backend.watch(`games/${me.code}`, (g, meta) => {
     if (meta?.error) { toast('Reconnecting to the quiz…'); return; }
-    pg = g; renderPlayer();
+    pg = g;
+    if (g && g.phase === 'question' && lag[g.idx] == null && !meta?.pending) lag[g.idx] = Math.max(0, (serverNow() - g.openedAt) / 1000);
+    renderPlayer();
   });
   if (!playerAttach.t) playerAttach.t = setInterval(tickPlayer, 250);
 }
@@ -218,6 +229,10 @@ function renderPlayerQuestion(top, paused) {
   if (done) {
     const shown = Array.isArray(done.answer) ? (q.type === 'order' ? 'your order' : done.answer.map(i => String.fromCharCode(65 + i)).join(', ')) : q.type === 'choice' || q.type === 'memory' ? `${String.fromCharCode(65 + done.answer)} · ${q.options[done.answer]}` : String(done.answer);
     app.innerHTML = `<div class="phone">${top}${qHead(g)}<div class="mid">${BAUBLE('#1d7a55', TICK)}<h1 class="ph-t">Locked in! 🎄</h1><p class="ph-p">You sent <b>${esc(shown)}</b>${done.ms != null ? ` in ${(done.ms / 1000).toFixed(1)} seconds` : ''}.<br>Fingers crossed for the reveal…</p></div>${foot()}</div>`;
+    return tickPlayer();
+  }
+  if (t.studying && q.type !== 'memory') {
+    app.innerHTML = `<div class="phone">${top}${paused}${qHead(g)}<div class="mid"><p class="ph-p" style="font:800 13px Nunito;letter-spacing:.08em;color:var(--gold2)">QUESTION ${g.idx + 1} · GET READY…</p><div class="ready" id="ready"></div><h2 class="ph-qt">${esc(q.title)}</h2>${q.visual ? `<div class="clue">${esc(q.visual)}</div>` : ''}<p class="ph-p">Answers appear in a moment. Be quick, speed scores!</p></div>${foot()}</div>`;
     return tickPlayer();
   }
   if (t.studying) {
@@ -267,7 +282,8 @@ function tickPlayer() {
   const t = pTimes(pg), el = $('#ptime'), bar = $('#pbar');
   if (!el) return;
   const studying = t.studying, left = studying ? t.studyLeft : t.left, total = studying ? pg.studyS * 1000 : pg.secs * 1000;
-  el.textContent = pg.paused ? 'PAUSED' : studying ? `👀 ${Math.ceil(left / 1000)}s` : left > 0 ? `⏱ ${Math.ceil(left / 1000)}s` : 'TIME’S UP';
+  el.textContent = pg.paused ? 'PAUSED' : studying ? (QUESTIONS[pg.idx].type === 'memory' ? `👀 ${Math.ceil(left / 1000)}s` : 'GET READY') : left > 0 ? `⏱ ${Math.ceil(left / 1000)}s` : 'TIME’S UP';
+  const rd = $('#ready'); if (rd) rd.textContent = studying ? Math.max(1, Math.ceil(left / 1000)) : '';
   bar.firstChild.style.width = Math.max(0, Math.min(100, left / total * 100)) + '%';
   bar.classList.toggle('hurry', !studying && left < 5000);
 }
@@ -354,12 +370,13 @@ function buildScene() {
   const q = QUESTIONS[g.idx], t = tvTimes(g), r = ROUNDS[q.round];
   sc.className = 'scene question';
   let mid;
-  if (t.studying) mid = `<div class="tvmem">${q.memory.map(m => { const [e, ...w] = m.split(' '); return `<div><span>${e}</span>${esc(w.join(' '))}</div>`; }).join('')}</div>`;
+  if (t.studying && q.type !== 'memory') mid = `<div class="typed tvready">Get ready… <b id="tvready"></b></div>`;
+  else if (t.studying) mid = `<div class="tvmem">${q.memory.map(m => { const [e, ...w] = m.split(' '); return `<div><span>${e}</span>${esc(w.join(' '))}</div>`; }).join('')}</div>`;
   else if (['choice', 'memory', 'multi', 'order'].includes(q.type)) mid = `<div class="answers" id="tiles">${q.options.map((o, i) => `<div class="ans" style="--c:var(--c${i})" data-i="${i}"><i>${q.type === 'order' ? '•' : String.fromCharCode(65 + i)}</i><span>${esc(o)}</span></div>`).join('')}</div>`;
   else mid = `<div class="typed" id="typed">${q.type === 'number' ? 'Players are typing their best estimate…' : 'Players are unscrambling on their phones…'}</div>`;
   sc.innerHTML = `<div><div class="qhead"><span class="tag">ROUND ${q.round + 1} · ${esc(r.tag)}</span><span class="qno">Question ${g.idx + 1} of ${TOTAL} · ${q.type === 'order' ? '250 per song' : q.type === 'number' ? 'Up to 1,000' : '⚡ Speed points'}</span>
       <div class="ring" id="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#ffffff1c" stroke-width="9"/><circle id="arc" cx="50" cy="50" r="44" fill="none" stroke="#f4c24f" stroke-width="9" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="0"/></svg><span class="num" id="rnum"></span></div></div>
-      <h1 class="qtext">${t.studying ? 'Take a good look at Santa’s tray…' : esc(q.title)}</h1>${q.visual && !t.studying ? `<div class="tvclue">${esc(q.visual)}</div>` : ''}${mid}
+      <h1 class="qtext">${t.studying && q.type === 'memory' ? 'Take a good look at Santa’s tray…' : esc(q.title)}</h1>${q.visual && !(t.studying && q.type === 'memory') ? `<div class="tvclue">${esc(q.visual)}</div>` : ''}${mid}
       <div class="progress" id="prog"><span id="acount"></span><span class="bar"><i id="abar"></i></span></div><div id="after"></div></div>
     ${BOARD('Top 20', `${fmt(playerCount())} playing`)}`;
   requestAnimationFrame(() => board(g.top, null));
@@ -429,7 +446,8 @@ function tickStage() {
   if (arc) { arc.style.strokeDashoffset = 276.5 * (1 - Math.max(0, left / total)); arc.style.stroke = !t.studying && left <= 5000 ? '#ff5a68' : '#f4c24f'; }
   ring?.classList.toggle('hurry', !t.studying && !g.paused && left > 0 && left <= 5000);
   const n = answeredNow(), pc = playerCount();
-  if ($('#acount')) $('#acount').textContent = t.studying ? 'Memorise the tray!' : left <= 0 ? `Time’s up! ${fmt(n)} / ${fmt(pc)} answered` : `${fmt(n)} / ${fmt(pc)} answered`;
+  if ($('#tvready')) $('#tvready').textContent = Math.max(1, Math.ceil(t.studyLeft / 1000));
+  if ($('#acount')) $('#acount').textContent = t.studying ? (QUESTIONS[g.idx].type === 'memory' ? 'Memorise the tray!' : 'Phones are getting the question…') : left <= 0 ? `Time’s up! ${fmt(n)} / ${fmt(pc)} answered` : `${fmt(n)} / ${fmt(pc)} answered`;
   if ($('#abar')) $('#abar').style.width = (pc ? n / pc * 100 : 0) + '%';
   const tk = `t${g.idx}:${secs}`;
   if (!t.studying && !g.paused && left > 0 && secs <= 5 && !V.sounded[tk]) { V.sounded[tk] = 1; play('tick'); }
@@ -480,7 +498,7 @@ async function createGame() {
     let code = null;
     for (let i = 0; i < 6 && !code; i++) { const c = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000); if (!(await backend.get(`games/${c}`))) code = c; }
     if (!code) throw new Error('Could not find a free game code. Try again.');
-    await backend.create(`games/${code}`, { hostUid: H.uid, phase: 'lobby', idx: -1, paused: false, pausedAt: 0, openedAt: SERVER_TIME, studyS: 0, secs: 0, removed: [], timing: {}, scores: {}, top: [], fastest: null, rightN: 0, answeredN: 0, pc: 0, auto: true, revealAt: SERVER_TIME, createdAt: SERVER_TIME });
+    await backend.create(`games/${code}`, { hostUid: H.uid, phase: 'lobby', idx: -1, paused: false, pausedAt: 0, openedAt: SERVER_TIME, studyS: 0, secs: 0, removed: [], timing: {}, scores: {}, top: [], fastest: null, rightN: 0, answeredN: 0, pc: 0, auto: false, revealAt: SERVER_TIME, createdAt: SERVER_TIME });
     await backend.create(`games/${code}/live/state`, { answered: 0, pc: 0, names: [], serverNow: SERVER_TIME });
     store.set(HKEY, { code });
     hostAttach(code);
@@ -494,6 +512,7 @@ function hostAttach(code) {
     if (!g) { $('#scene').innerHTML = '<div class="empty" style="font-size:2cqw">This game no longer exists.</div>'; return; }
     if (g.hostUid !== H.uid) { $('#scene').innerHTML = '<div class="empty" style="font-size:2cqw">This game belongs to a different host browser.</div>'; return; }
     if (V.g?.phase === 'lobby' && g.phase !== 'lobby') stopSanta();
+    if (!meta?.pending && H.sentAt && g.phase === 'question' && g.idx === H.sentIdx) { H.sync = (Date.now() - H.sentAt) / 1000; H.sentAt = 0; const st = $('#sync'); if (st) st.textContent = syncText(); }
     V.g = g; renderStage(); if (V.panel) renderPanel();
   });
   backend.watchAll(`games/${code}/players`, list => { if (!list) return; V.players = list.map(d => ({ pid: d.id, name: d.name, joinedAt: d.joinedAt || 0 })); if (V.g) { renderStage(); if (V.panel) renderPanel(); } });
@@ -552,6 +571,9 @@ async function hostCmd(cmd, val) {
     } else if (cmd === 'resume' && g.paused) {
       const d = Math.max(0, serverNow() - g.pausedAt);
       await backend.update(path, g.phase === 'question' ? { paused: false, pausedAt: 0, openedAt: atMillis(g.openedAt + d), pz: [...(g.pz || []), { f: g.pausedAt, t: g.pausedAt + d }] } : { paused: false, pausedAt: 0, revealAt: atMillis(g.revealAt + d) });
+    } else if (cmd === 'more' && g.phase === 'question') {
+      await backend.update(path, { secs: g.secs + 15 });
+      toast('15 more seconds added.');
     } else if (cmd === 'auto') {
       await backend.update(path, { auto: !!val });
     } else if (cmd === 'remove') {
@@ -564,6 +586,7 @@ async function hostCmd(cmd, val) {
   finally { H.busy = false; }
 }
 async function openQuestion(i) {
+  H.sentAt = Date.now(); H.sentIdx = i;
   await backend.update(`games/${V.code}`, { phase: 'question', idx: i, paused: false, pausedAt: 0, openedAt: SERVER_TIME, studyS: studyOf(i), secs: secsOf(i), pz: [], fastest: null, pc: activePlayers().length });
   writeLive(true);
 }
@@ -572,17 +595,18 @@ function renderCtrl() {
   const sig = [g.phase, g.idx, g.paused, g.auto, muted, activePlayers().length > 0].join('|');
   if (c.dataset.sig === sig) return; c.dataset.sig = sig;
   const main = g.phase === 'lobby' ? `<button class="go" data-a="santa">▶ Play Santa’s welcome</button><button class="green" data-a="start" ${activePlayers().length ? '' : 'disabled'}>Start the quiz →</button>`
-    : g.phase === 'question' ? `<button class="go" data-a="reveal">Reveal answer</button><button data-a="${g.paused ? 'resume' : 'pause'}">${g.paused ? '▶ Resume' : 'Ⅱ Pause'}</button>`
+    : g.phase === 'question' ? `<button class="go" data-a="reveal">Reveal answer</button><button data-a="more">+15 seconds</button><button data-a="${g.paused ? 'resume' : 'pause'}">${g.paused ? '▶ Resume' : 'Ⅱ Pause'}</button>`
     : g.phase === 'reveal' ? `<button class="go" data-a="next">${g.idx >= TOTAL - 1 ? 'Show final results →' : 'Next question →'}</button><button data-a="${g.paused ? 'resume' : 'pause'}">${g.paused ? '▶ Resume' : 'Ⅱ Pause'}</button>`
     : `<button class="go" data-a="csv">Download results</button><button data-a="confetti">🎉 More confetti</button>`;
-  c.innerHTML = `${main}<span class="sp"></span><span class="status">Game ${esc(V.code)}</span><label><input type="checkbox" id="auto" ${g.auto ? 'checked' : ''}> Auto pacing</label><button data-a="mute">${muted ? '🔇 Sound off' : '🔊 Sound on'}</button><button data-a="panel">Players</button><button data-a="hide">Hide (H)</button>`;
+  c.innerHTML = `${main}<span class="sp"></span><span class="status">Game ${esc(V.code)} · <span id="sync">${syncText()}</span></span><label><input type="checkbox" id="auto" ${g.auto ? 'checked' : ''}> Auto pacing</label><button data-a="mute">${muted ? '🔇 Sound off' : '🔊 Sound on'}</button><button data-a="panel">Players</button><button data-a="hide">Hide (H)</button>`;
 }
+function syncText() { return H.sync == null ? 'sync —' : `sync ${H.sync.toFixed(1)}s${H.sync > 3 ? ' ⚠' : ''}`; }
 function onCtrl(e) {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
   audioCtx();
   const a = b.dataset.a;
   if (a === 'santa') santaWelcome();
-  else if (['start', 'reveal', 'next', 'pause', 'resume'].includes(a)) hostCmd(a);
+  else if (['start', 'reveal', 'next', 'pause', 'resume', 'more'].includes(a)) hostCmd(a);
   else if (a === 'mute') { muted = !muted; store.set('dtoq-muted', muted); if (muted) stopSanta(); $('#ctrl').dataset.sig = ''; renderCtrl(); }
   else if (a === 'panel') { V.panel = !V.panel; $('#panel').classList.toggle('on', V.panel); if (V.panel) renderPanel(); }
   else if (a === 'hide') { V.clean = true; $('#stage').classList.add('clean'); toast('Press H or double-click to bring the controls back.'); }

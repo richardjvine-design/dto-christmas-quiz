@@ -21,7 +21,8 @@ class FirebaseBackend {
       import(SDK + 'firebase-app.js'), import(SDK + 'firebase-firestore.js'), import(SDK + 'firebase-auth.js')]);
     this.fs = fs; this.authMod = auth;
     this.app = initializeApp(this.config);
-    this.db = fs.initializeFirestore(this.app, { experimentalAutoDetectLongPolling: true });
+    // Long polling is steadier than streaming through office proxies, security software and mobile networks.
+    this.db = fs.initializeFirestore(this.app, { experimentalForceLongPolling: true });
   }
   async signInHost() {
     const a = this.authMod.getAuth(this.app);
