@@ -12,7 +12,7 @@ export const FIREBASE_CONFIG = {
 // Santa's welcome: one line per clip, shown as captions while it plays.
 const CDN = 'https://d8j0ntlcm91z4.cloudfront.net/user_3DjKc6PAQ5Ksy0mRcrSxKpCqA5S/';
 // Santa's goodbye when the host ends the quiz.
-export const SANTA_BYE = ['Ho ho ho! What a quiz! Congratulations to our Christmas champion, and well done to every single one of you for playing. Thank you all for a brilliant year. Have a very merry Christmas, and a happy new year, from all of us at DTO! Ho ho ho!', 'santa/bye.mp3'];
+export const SANTA_BYE = ['Ho ho ho! What a quiz! Congratulations to our Christmas champion, and well done to every single one of you for playing. So have a very merry Christmas, my friends, and a very happy new year! Ho ho ho!', 'santa/bye.mp3'];
 export const SANTA = [
   ['Ho ho ho! Welcome, everyone, to the end-of-year DTO Big Christmas Quiz!', 'santa/01.mp3', CDN + 'hf_20261210_134849_036592ac-a3fd-41cd-ad16-07a57d4db4a9.mp3'],
   ['Now, I’ve checked my list twice to see who’s been naughty or nice this year… and from the looks of it, you’ve all been very nice!', 'santa/02.mp3', CDN + 'hf_20261210_134850_6b47f411-b9d6-4ebd-b5cc-58e8af61c2c0.mp3'],
