@@ -131,7 +131,7 @@ function stopSanta() { santaRun++; try { santaAudio?.pause(); speechSynthesis?.c
 /* ================= boot ================= */
 (async () => {
   drawLights(); sizeFx(); addEventListener('resize', sizeFx); requestAnimationFrame(fxLoop);
-  if (P.get('preview')) return previewBoot(P.get('preview'));
+  if (P.get('preview')) { await null; return previewBoot(P.get('preview')); }  // let the rest of the module load first
   try { backend = await createBackend({ local: LOCAL, config: FIREBASE_CONFIG }); }
   catch (e) { console.error(e); app.innerHTML = `<div class="phone"><div class="mid"><h1 class="ph-t">The sleigh won’t start</h1><p class="ph-p">We couldn’t reach the quiz. Check your internet connection, then refresh this page.</p><button class="big" onclick="location.reload()">Try again</button></div></div>`; return; }
   if (ROLE === 'host') hostBoot(); else if (ROLE === 'screen') screenBoot(P.get('screen')); else playerBoot();
