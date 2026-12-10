@@ -1,0 +1,87 @@
+rules_version = '2';
+// DTO Big Christmas Quiz — Cloud Firestore security rules.
+// Players have no login. Each phone holds a random player id (public, shown on the scoreboard)
+// and a secret key (never readable) that it must present with every answer.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function gamePath(code) { return /databases/$(database)/documents/games/$(code); }
+    function game(code) { return get(gamePath(code)).data; }
+    function isHost(code) { return request.auth != null && request.auth.uid == game(code).hostUid; }
+
+    function okAnswerValue(a) {
+      return a is int
+        || (a is string && a.size() <= 60)
+        || (a is list && a.size() <= 4);
+    }
+
+    function validAnswer(code, aid) {
+      let d = request.resource.data;
+      let g = game(code);
+      return d.keys().hasOnly(['pid', 'idx', 'answer', 'at', 'k'])
+        && d.keys().hasAll(['pid', 'idx', 'answer', 'at', 'k'])
+        && d.pid is string && d.idx is int && d.k is string
+        && aid == d.pid + '_' + string(d.idx)
+        && d.at == request.time
+        && okAnswerValue(d.answer)
+        && g.phase == 'question' && g.paused == false && g.idx == d.idx
+        && request.time >= g.openedAt + duration.value(g.studyS, 's')
+        && request.time < g.openedAt + duration.value(g.studyS + g.secs + 2, 's')
+        && !(d.pid in g.removed)
+        && get(/databases/$(database)/documents/games/$(code)/keys/$(d.pid)).data.k == d.k;
+    }
+
+    match /games/{code} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null
+        && code.matches('^[0-9]{6}$')
+        && request.resource.data.hostUid == request.auth.uid;
+      allow update: if request.auth != null
+        && resource.data.hostUid == request.auth.uid
+        && request.resource.data.hostUid == resource.data.hostUid;
+      allow delete: if request.auth != null && resource.data.hostUid == request.auth.uid;
+
+      // Nickname and join time. Anyone may read one by id; only the host may list them.
+      match /players/{pid} {
+        allow get: if true;
+        allow list: if isHost(code);
+        allow create: if pid.matches('^[A-Za-z0-9]{16,40}$')
+          && request.resource.data.keys().hasOnly(['name', 'joinedAt'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() >= 1
+          && request.resource.data.name.size() <= 24
+          && request.resource.data.joinedAt == request.time
+          && exists(gamePath(code))
+          && game(code).phase != 'final';
+        allow update: if false;
+        allow delete: if isHost(code);
+      }
+
+      // Each player's secret answer key. Never readable by anyone.
+      match /keys/{pid} {
+        allow read: if false;
+        allow create: if request.resource.data.keys().hasOnly(['k'])
+          && request.resource.data.k is string
+          && request.resource.data.k.size() >= 20
+          && request.resource.data.k.size() <= 64
+          && existsAfter(/databases/$(database)/documents/games/$(code)/players/$(pid));
+        allow update, delete: if false;
+      }
+
+      // One answer per player per question, stamped with the server clock, final once sent.
+      match /answers/{aid} {
+        allow get, list: if isHost(code);
+        allow create: if validAnswer(code, aid);
+        allow update, delete: if false;
+      }
+
+      // Live counters and clock for the host and the big screen.
+      match /live/{doc} {
+        allow get: if true;
+        allow list: if false;
+        allow write: if isHost(code);
+      }
+    }
+  }
+}
