@@ -1,11 +1,15 @@
-// DTO Big Christmas Quiz — phones, main screen and host controls.
-import { QUESTIONS, ROUNDS, TOTAL, BONUS, validAnswer, isRight, standings } from './engine.js';
+// Big Christmas Quiz (DTO and Fleet editions) — phones, main screen and host controls.
+import { QUIZZES, BONUS, validAnswer, isRight, standings } from './engine.js';
 import { createBackend, SERVER_TIME, atMillis } from './backends.js';
-import { FIREBASE_CONFIG, SANTA, SANTA_BYE } from './config.js';
+import { FIREBASE_CONFIG, SANTA, SANTA_FLEET, SANTA_BYE } from './config.js';
 
 // Tolerate stray punctuation pasted onto links, e.g. "?host." or "?join=123456."
 const P = new URLSearchParams([...new URLSearchParams(location.search)].map(([k, v]) => [k.replace(/[^\w]+$/, ''), v.replace(/[^\w]+$/, '')]));
 const LOCAL = P.has('local'), FAST = LOCAL && P.has('fast');
+// Which quiz is running: set from the link (?q=fleet) at first, then from the game itself.
+let QZ, QUESTIONS, ROUNDS, TOTAL;
+function useQuiz(id) { QZ = QUIZZES[id] || QUIZZES.dto; QUESTIONS = QZ.questions; ROUNDS = QZ.rounds; TOTAL = QUESTIONS.length; document.title = QZ.name; }
+useQuiz(P.get('q'));
 const ROLE = P.has('host') ? 'host' : P.get('screen') ? 'screen' : 'player';
 const NS = LOCAL ? 'local' : 'live';
 const REVEAL_MS = FAST ? 4000 : 20000;
@@ -29,8 +33,9 @@ const store = {
 const pstore = { get(k) { try { return JSON.parse((LOCAL ? sessionStorage : localStorage).getItem(k)); } catch { return null; } }, set(k, v) { try { (LOCAL ? sessionStorage : localStorage).setItem(k, JSON.stringify(v)); } catch {} }, del(k) { try { (LOCAL ? sessionStorage : localStorage).removeItem(k); } catch {} } };
 function toast(msg, ms = 3800) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', ms); }
 const randStr = n => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', b = crypto.getRandomValues(new Uint8Array(n)); return [...b].map(x => a[x % a.length]).join(''); };
-const playerUrl = code => location.origin + location.pathname + '?join=' + code + (LOCAL ? '&local=1' + (FAST ? '&fast=1' : '') : '');
-const screenUrl = code => location.origin + location.pathname + '?screen=' + code + (LOCAL ? '&local=1' + (FAST ? '&fast=1' : '') : '');
+const qParam = () => QZ.id === 'dto' ? '' : '&q=' + QZ.id;
+const playerUrl = code => location.origin + location.pathname + '?join=' + code + qParam() + (LOCAL ? '&local=1' + (FAST ? '&fast=1' : '') : '');
+const screenUrl = code => location.origin + location.pathname + '?screen=' + code + qParam() + (LOCAL ? '&local=1' + (FAST ? '&fast=1' : '') : '');
 const pick = (arr, i) => arr[Math.abs(i) % arr.length];
 
 let backend, offset = 0;
@@ -108,10 +113,10 @@ async function santaWelcome() {
   const run = ++santaRun, s = $('#santa'), line = $('#line');
   if (!s) return;
   play('jingle'); await new Promise(r => setTimeout(r, 1600));
-  for (const [text, local, remote] of SANTA) {
+  for (const [text, local, remote] of (QZ.id === 'fleet' ? SANTA_FLEET : SANTA)) {
     if (run !== santaRun || !$('#santa')) break;
     line.textContent = text; s.classList.add('talking');
-    let ok = !muted && await playClip([local, remote]);
+    let ok = !muted && await playClip([local, remote].filter(Boolean));
     if (!ok && !muted && run === santaRun) await speak(text);
     if (muted) await new Promise(r => setTimeout(r, 900 + text.length * 55));
     s.classList.remove('talking');
@@ -146,9 +151,9 @@ const ansKey = () => PKEY + '-ans-' + me.code;
 const BAUBLE = (fill, inner = '') => `<svg class="bauble" viewBox="0 0 100 120" aria-hidden="true"><path d="M50 0v14" stroke="#f4c24f" stroke-width="3"/><rect x="40" y="12" width="20" height="12" rx="3" fill="#f4c24f"/><circle cx="50" cy="72" r="46" fill="${fill}"/>${inner}<ellipse cx="34" cy="52" rx="10" ry="15" fill="#fff" opacity=".3"/></svg>`;
 const STRIPES = '<path d="M8 62q42 22 84 0M6 82q44 20 88 0" stroke="#fbf8f1" stroke-width="5" fill="none" opacity=".85"/>';
 const TICK = '<path d="M30 72l14 14 28-30" stroke="#fbf8f1" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
-const brandBar = right => `<div class="ph-brand"><span><b>DTO</b></span><span>${right}</span></div>`;
+const brandBar = right => `<div class="ph-brand"><span><b>${QZ.mark}</b></span><span>${right}</span></div>`;
 const lag = {};
-const foot = () => { const l = pg && lag[pg.idx]; return `<div class="foot">${LOCAL ? 'Rehearsal mode · ' : ''}DTO Big Christmas Quiz${l != null ? ` · <span title="How long this question took to reach this phone">signal ${l.toFixed(1)}s</span>` : ''}</div>`; };
+const foot = () => { const l = pg && lag[pg.idx]; return `<div class="foot">${LOCAL ? 'Rehearsal mode · ' : ''}${QZ.name}${l != null ? ` · <span title="How long this question took to reach this phone">signal ${l.toFixed(1)}s</span>` : ''}</div>`; };
 
 function playerBoot() {
   const join = (P.get('join') || '').replace(/\D/g, '').slice(0, 6);
@@ -198,6 +203,7 @@ function playerAttach() {
   offset = me.offset || 0; pAns = pstore.get(ansKey()) || {};
   unsubP = backend.watch(`games/${me.code}`, (g, meta) => {
     if (meta?.error) { toast('Reconnecting to the quiz…'); return; }
+    if (g?.quiz && g.quiz !== QZ.id) { useQuiz(g.quiz); pKey = ''; }
     pg = g;
     if (g && g.phase === 'question' && lag[g.idx] == null && !meta?.pending) lag[g.idx] = Math.max(0, (serverNow() - g.openedAt) / 1000);
     renderPlayer();
@@ -319,8 +325,8 @@ function renderPlayerEnded(top) {
   app.innerHTML = `<div class="phone">${top}<div class="mid">${BAUBLE('#d62839', STRIPES)}
     <p class="ph-p" style="font:800 13px Nunito;letter-spacing:.08em;color:var(--gold2)">THAT’S ALL, FOLKS</p>
     <h1 class="ph-t">Merry <span>Christmas</span>, ${esc(me.name)}!</h1>
-    <p class="ph-p">Thanks for playing the DTO Big Christmas Quiz.${rank ? `<br>You finished <b>#${rank}</b> of ${fmt(g.pc)} with <b>${fmt(score)}</b> points.` : ''}</p>
-    <p class="ph-p" style="margin-top:14px">Have a wonderful Christmas and a happy new year from all of us at DTO. 🎄</p>
+    <p class="ph-p">Thanks for playing the ${QZ.name}.${rank ? `<br>You finished <b>#${rank}</b> of ${fmt(g.pc)} with <b>${fmt(score)}</b> points.` : ''}</p>
+    <p class="ph-p" style="margin-top:14px">Have a wonderful Christmas and a happy new year ${QZ.from}. 🎄</p>
     <span class="pill">You can close this page now</span></div>${foot()}</div>`;
   if (!buzzed.ended) { buzzed.ended = 1; burst(200, .5, .3); }
 }
@@ -329,7 +335,7 @@ function renderPlayerFinal(top) {
   app.innerHTML = `<div class="phone">${top}<div class="mid">${CROWN.replace('class="crown"', 'class="crown" style="width:96px;margin-bottom:10px"')}
     <h1 class="ph-t">${rank === 1 ? 'You’re the <span>Christmas champion!</span>' : rank ? `You finished <span>#${rank}</span>` : 'That’s a wrap!'}</h1>
     <p class="ph-p">${rank ? `out of ${fmt(g.pc)} players · ${fmt(score)} points` : 'Thanks for playing!'}${bonuses ? `<br>${bonuses} fastest-finger bonus${bonuses > 1 ? 'es' : ''}. Speedy elf!` : ''}</p>
-    <span class="pill">Merry Christmas from DTO 🎁</span></div>${foot()}</div>`;
+    <span class="pill">Merry Christmas ${QZ.from} 🎁</span></div>${foot()}</div>`;
   if (!buzzed.final) { buzzed.final = 1; burst(rank && rank <= 3 ? 260 : 120, .5, .3); }
 }
 
@@ -367,7 +373,7 @@ function buildScene() {
   const g = V.g, sc = $('#scene'); V.revealed = -1;
   if (g.phase === 'lobby') {
     sc.className = 'scene welcome';
-    sc.innerHTML = `<div><div class="brand"><b>DTO</b> CARNIVAL UK · END OF YEAR SPECIAL</div><h1 class="ttl">The DTO Big <span>Christmas</span> Quiz</h1>
+    sc.innerHTML = `<div><div class="brand"><b>${QZ.mark}</b> ${QZ.tagline}</div><h1 class="ttl">${QZ.title}</h1>
       <div class="santa-row"><div class="santa" id="santa">${SANTA_SVG}</div><div class="bubble"><span class="who">SANTA</span><span id="line">${V.isHost ? 'Ho ho ho! Press “Play Santa’s welcome” when the room is ready.' : 'Ho ho ho! Scan the QR code to join the quiz.'}</span></div></div>
       <div class="steps"><div><b>1</b>Scan the QR code</div><div><b>2</b>Enter your nickname</div><div><b>3</b>Wait for question 1</div></div></div>
       <div class="joincard"><div class="jc-top"><div class="qr" id="qr"></div><div><h3>Scan to join</h3><div class="code">${esc(V.code.slice(0, 3))} ${esc(V.code.slice(3))}</div><div class="url">${esc(playerUrl(V.code).replace(/^https?:\/\//, ''))}</div></div></div>
@@ -379,21 +385,21 @@ function buildScene() {
   if (g.phase === 'ended') {
     sc.className = 'scene welcome';
     const champs = (g.top || []).filter(x => x.r === 1).map(x => x.n);
-    sc.innerHTML = `<div><div class="brand"><b>DTO</b> CARNIVAL UK · THAT’S A WRAP</div><h1 class="ttl" style="font-size:5cqw">Merry <span>Christmas</span>, everyone!</h1>
+    sc.innerHTML = `<div><div class="brand"><b>${QZ.mark}</b> THAT’S A WRAP</div><h1 class="ttl" style="font-size:5cqw">Merry <span>Christmas</span>, everyone!</h1>
       <div class="santa-row"><div class="santa" id="santa">${SANTA_SVG}</div><div class="bubble"><span class="who">SANTA</span><span id="line">${esc(SANTA_BYE[0])}</span></div></div></div>
       <div class="joincard" style="grid-template-rows:auto;align-content:center;text-align:center">
         ${CROWN.replace('class="crown"', 'class="crown" style="width:9cqw"')}
         <div style="font:800 1.1cqw Nunito;letter-spacing:.1em;color:var(--berry);margin-top:1cqw">${champs.length > 1 ? 'OUR CHRISTMAS CHAMPIONS' : 'OUR CHRISTMAS CHAMPION'}</div>
         <div style="font:700 3.6cqw/1.1 Fredoka;margin:.6cqw 0;overflow-wrap:anywhere">${esc(champs.join(' & ') || 'Everyone!')}</div>
-        <p style="font:600 1.5cqw/1.45 Fredoka;margin:1.2cqw 0 0">Congratulations, and well done to ${g.pc > 1 ? `all ${fmt(g.pc)} of you` : 'everyone'} for playing the DTO Big Christmas Quiz.</p>
-        <p style="font:600 1.3cqw/1.45 Nunito;color:#3d5a50;margin:1.2cqw 0 0">Thank you for a brilliant year.<br>Have a wonderful Christmas and a happy new year from all of us at DTO. 🎄</p></div>`;
+        <p style="font:600 1.5cqw/1.45 Fredoka;margin:1.2cqw 0 0">Congratulations, and well done to ${g.pc > 1 ? `all ${fmt(g.pc)} of you` : 'everyone'} for playing the ${QZ.name}.</p>
+        <p style="font:600 1.3cqw/1.45 Nunito;color:#3d5a50;margin:1.2cqw 0 0">Thank you for a brilliant year.<br>Have a wonderful Christmas and a happy new year ${QZ.from}. 🎄</p></div>`;
     if (!V.endDone) { V.endDone = true; play('fanfare'); [0, 900, 1800, 2700, 4200].forEach((d, i) => setTimeout(() => burst(200, [.3, .7, .5, .2, .8][i], .3), d)); if (V.isHost) setTimeout(santaBye, 2200); }
     return;
   }
   if (g.phase === 'final') {
     sc.className = 'scene final';
     const top = g.top || [], p = [top[1], top[0], top[2]].filter(Boolean), order = top.length >= 3 ? p : top.slice(0, 3);
-    sc.innerHTML = `<div class="champ"><div class="brand" style="justify-content:center"><b>DTO</b> THAT’S A WRAP</div><h1 class="ttl" style="font-size:3.4cqw">${top.filter(x => x.r === 1).length > 1 ? 'Your <span>Christmas</span> champions' : 'Your <span>Christmas</span> champion'}</h1>
+    sc.innerHTML = `<div class="champ"><div class="brand" style="justify-content:center"><b>${QZ.mark}</b> THAT’S A WRAP</div><h1 class="ttl" style="font-size:3.4cqw">${top.filter(x => x.r === 1).length > 1 ? 'Your <span>Christmas</span> champions' : 'Your <span>Christmas</span> champion'}</h1>
       <div class="podium">${order.map(x => `<div class="pod p${Math.min(3, x.r)}">${x.r === 1 ? CROWN : ''}<div class="who">${esc(x.n)}<small>${fmt(x.s)} pts</small></div><div class="blk">${x.r}</div></div>`).join('')}</div></div>
       ${BOARD('Final top 20', `${fmt(g.pc)} played`)}`;
     requestAnimationFrame(() => board(g.top, null));
@@ -492,7 +498,7 @@ function tickStage() {
    ===================================================================== */
 function screenBoot(code) {
   V.code = code; V.isHost = false; stageShell();
-  backend.watch(`games/${code}`, (g, meta) => { if (meta?.error) return toast('Reconnecting…'); if (!g) { $('#scene').innerHTML = '<div class="empty" style="font-size:2cqw">Waiting for the quiz to start…</div>'; return; } V.g = g; renderStage(); });
+  backend.watch(`games/${code}`, (g, meta) => { if (meta?.error) return toast('Reconnecting…'); if (g?.quiz && g.quiz !== QZ.id) { useQuiz(g.quiz); V.layout = ''; } if (!g) { $('#scene').innerHTML = '<div class="empty" style="font-size:2cqw">Waiting for the quiz to start…</div>'; return; } V.g = g; renderStage(); });
   const samples = [];
   backend.watch(`games/${code}/live/state`, (l, meta) => { if (!l) return; V.live = l; if (!meta?.pending && l.serverNow && backend.kind === 'firebase') { samples.push(l.serverNow - Date.now()); if (samples.length > 15) samples.shift(); offset = Math.max(...samples); } if (V.g?.phase === 'lobby') updateLobby(); });
   setInterval(tickStage, 250);
@@ -514,28 +520,32 @@ async function hostBoot() {
 function renderSetup() {
   const saved = store.get(HKEY);
   app.innerHTML = `<div class="setup">
-    <div class="brand" style="font-size:13px"><b style="font-size:22px">DTO</b>&nbsp; HOST CONTROLS</div>
-    <h1 class="ph-t" style="font-size:40px">The DTO Big <span>Christmas</span> Quiz</h1>
+    <div class="brand" style="font-size:13px"><b style="font-size:22px">🎄</b>&nbsp; HOST CONTROLS</div>
+    <h1 class="ph-t" style="font-size:40px">The Big <span>Christmas</span> Quiz</h1>
     <p class="ph-p">Open this on the laptop that drives the big screen. Keep this tab open and the laptop awake during the quiz.</p>
     ${LOCAL ? '<div class="card"><h2>Rehearsal mode</h2><p>Everything stays on this computer. Open the player link in other tabs or windows to play as several people.</p></div>' : ''}
-    <div class="card"><h2>Start a new quiz</h2><p>Creates a fresh six-digit game code and opens the main screen.</p><button class="big" id="create">Create the quiz →</button></div>
-    ${saved?.code ? `<div class="card"><h2>Carry on</h2><p>Reopen game ${esc(saved.code)} exactly where it was.</p><button class="big green" id="resume">Resume game ${esc(saved.code)} →</button></div>` : ''}
+    <div class="card"><h2>Start a new quiz</h2><p>Pick which quiz to run. Each one gets a fresh six-digit game code and opens the main screen.</p>
+      <button class="big" data-create="dto">DTO Quiz →</button>
+      <button class="big" data-create="fleet" style="background:#1d5fa0">⚓ Fleet Quiz →</button>
+      <p style="font-size:13px;margin-top:12px;opacity:.8">DTO Quiz: 20 questions for the office · Fleet Quiz: 25 questions for our crew</p></div>
+    ${saved?.code ? `<div class="card"><h2>Carry on</h2><p>Reopen ${esc((QUIZZES[saved.quiz] || QUIZZES.dto).short)} game ${esc(saved.code)} exactly where it was.</p><button class="big green" id="resume">Resume game ${esc(saved.code)} →</button></div>` : ''}
     <div class="card"><h2>Rehearse first?</h2><p>${LOCAL ? '<a href="?host">Back to the live quiz</a>' : '<a href="?host&local=1">Open a rehearsal on this computer</a> (no database, nothing shared).'}</p></div>
   </div>`;
-  $('#create').onclick = createGame;
+  app.querySelectorAll('[data-create]').forEach(b => b.onclick = () => createGame(b.dataset.create, b));
   $('#resume') && ($('#resume').onclick = () => hostAttach(saved.code));
 }
-async function createGame() {
-  const b = $('#create'); b.disabled = true; b.textContent = 'Wrapping it up…';
+async function createGame(quiz, b) {
+  const label = b.textContent; app.querySelectorAll('[data-create]').forEach(x => x.disabled = true); b.textContent = 'Wrapping it up…';
+  useQuiz(quiz);
   try {
     let code = null;
     for (let i = 0; i < 6 && !code; i++) { const c = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000); if (!(await backend.get(`games/${c}`))) code = c; }
     if (!code) throw new Error('Could not find a free game code. Try again.');
-    await backend.create(`games/${code}`, { hostUid: H.uid, phase: 'lobby', idx: -1, paused: false, pausedAt: 0, openedAt: SERVER_TIME, studyS: 0, secs: 0, removed: [], timing: {}, scores: {}, top: [], fastest: null, rightN: 0, answeredN: 0, pc: 0, auto: false, revealAt: SERVER_TIME, createdAt: SERVER_TIME });
+    await backend.create(`games/${code}`, { hostUid: H.uid, phase: 'lobby', idx: -1, paused: false, pausedAt: 0, openedAt: SERVER_TIME, studyS: 0, secs: 0, removed: [], timing: {}, scores: {}, top: [], fastest: null, rightN: 0, answeredN: 0, pc: 0, auto: false, revealAt: SERVER_TIME, createdAt: SERVER_TIME, quiz: QZ.id });
     await backend.create(`games/${code}/live/state`, { answered: 0, pc: 0, names: [], serverNow: SERVER_TIME });
-    store.set(HKEY, { code });
+    store.set(HKEY, { code, quiz: QZ.id });
     hostAttach(code);
-  } catch (e) { console.error(e); toast(e.code === 'permission-denied' ? 'Firebase refused the new game. Check the security rules are published.' : e.message); b.disabled = false; b.textContent = 'Create the quiz →'; }
+  } catch (e) { console.error(e); toast(e.code === 'permission-denied' ? 'Firebase refused the new game. Check the security rules are published.' : e.message); app.querySelectorAll('[data-create]').forEach(x => x.disabled = false); b.textContent = label; }
 }
 function hostAttach(code) {
   V.code = code; V.isHost = true; stageShell();
@@ -544,6 +554,7 @@ function hostAttach(code) {
     if (meta?.error) return toast('Connection hiccup. Reconnecting…');
     if (!g) { $('#scene').innerHTML = '<div class="empty" style="font-size:2cqw">This game no longer exists.</div>'; return; }
     if (g.hostUid !== H.uid) { $('#scene').innerHTML = '<div class="empty" style="font-size:2cqw">This game belongs to a different host browser.</div>'; return; }
+    if (g.quiz && g.quiz !== QZ.id) { useQuiz(g.quiz); V.layout = ''; }
     if (V.g?.phase === 'lobby' && g.phase !== 'lobby') stopSanta();
     if (!meta?.pending && H.sentAt && g.phase === 'question' && g.idx === H.sentIdx) { H.sync = (Date.now() - H.sentAt) / 1000; H.sentAt = 0; const st = $('#sync'); if (st) st.textContent = syncText(); }
     V.g = g; renderStage(); if (V.panel) renderPanel();
@@ -577,7 +588,7 @@ function hostTick() {
   } else if (g.phase === 'reveal' && now >= g.revealAt + REVEAL_MS) hostCmd('next');
 }
 function scoreUpdate(timing) {
-  const g = V.g, res = standings(V.players, V.answers, timing, g.removed || []);
+  const g = V.g, res = standings(V.players, V.answers, timing, g.removed || [], QUESTIONS);
   const scores = {}; for (const r of res.table) scores[r.pid] = [r.score, r.rank, r.last, r.bonus ? 1 : 0, r.prevRank, r.bonuses];
   const top = res.table.slice(0, 20).map(r => ({ p: r.pid, n: r.name, s: r.score, r: r.rank, m: r.prevRank - r.rank }));
   return { res, scores, top, pc: res.table.length };
@@ -677,7 +688,7 @@ function exportCsv() {
   const safe = s => { let v = String(s); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replaceAll('"', '""') + '"'; };
   const csv = '﻿Rank,Nickname,Score,Fully right,Fastest finger bonuses\r\n' + res.table.map(r => [r.rank, safe(r.name), r.score, r.right, r.bonuses].join(',')).join('\r\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  const a = document.createElement('a'); a.href = url; a.download = `DTO-Christmas-Quiz-${V.code}.csv`; document.body.append(a); a.click(); a.remove();
+  const a = document.createElement('a'); a.href = url; a.download = `${QZ.file}-${V.code}.csv`; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 

@@ -25,3 +25,13 @@ export const SANTA = [
   ['And one more thing: no AI! That means you, AI Rich and Gustav. Santa’s watching, and I don’t want to see anyone using AI to get an advantage!', 'santa/09.mp3', CDN + 'hf_20261210_134849_7a3a44de-f59b-496f-be0c-973567e6d3db.mp3'],
   ['Play fair, no Googling. Good luck, everyone, and merry Christmas! Ho ho ho!', 'santa/10.mp3', CDN + 'hf_20261210_134849_a1358219-017d-42eb-86e2-387d0e931603.mp3'],
 ];
+
+// Fleet edition: Santa's welcome without the DTO in-jokes, reusing his general rules lines.
+export const SANTA_FLEET = [
+  ['Ho ho ho! Welcome, everyone, to the Christmas Quiz!', 'santa/fleet01.mp3'],
+  ['Grab your phone and scan the QR code on the screen. Enter your festive nickname, then sit tight and wait for the first question.', 'santa/05.mp3'],
+  ['There are twenty-five questions across five rounds. Answer on your phone and lock it in before the timer runs out.', 'santa/fleet03.mp3'],
+  ['Speed counts! The faster you answer correctly, the more points you score, and the quickest correct answer on every question wins a bonus.', 'santa/07.mp3'],
+  ['Watch this big screen: the top twenty will appear after every question.', 'santa/08.mp3'],
+  ['Play fair, no Googling. Good luck, everyone, and merry Christmas! Ho ho ho!', 'santa/10.mp3'],
+];

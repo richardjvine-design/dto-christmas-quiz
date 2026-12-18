@@ -30,6 +30,48 @@ export const QUESTIONS = [
   { round: 4, type: 'choice', seconds: 35, title: 'Final question! Which song became the UK Christmas Number 1 for the first time in 2023, 39 years after its release?', options: ['Fairytale of New York', 'Last Christmas', 'Merry Xmas Everybody', 'Do They Know It’s Christmas?'], correct: 1, answerLabel: 'Last Christmas — Wham!', explanation: 'Wham! finally took the UK Christmas Number 1 in 2023, 39 years after its 1984 release.' },
 ];
 
+// ---------- Fleet edition (crew quiz for P&O Cruises and Cunard ships) ----------
+export const FLEET_ROUNDS = [
+  { name: 'Christmas Crackers', tag: 'CHRISTMAS CRACKERS' },
+  { name: 'Christmas Around the World', tag: 'AROUND THE WORLD' },
+  { name: 'The P&O Cruises Fleet', tag: 'THE P&O FLEET' },
+  { name: 'The Cunard Queens', tag: 'THE CUNARD QUEENS' },
+  { name: 'For the Seafarers', tag: 'FOR THE SEAFARERS' },
+];
+export const FLEET_QUESTIONS = [
+  { round: 0, type: 'choice', seconds: 20, title: 'What colour is Santa Claus’s belt?', options: ['Red', 'White', 'Black', 'Green'], correct: 2, answerLabel: 'Black', explanation: 'Santa’s famous red suit is finished off with a big black belt.' },
+  { round: 0, type: 'choice', seconds: 25, title: 'Which red Christmas flower originally comes from Mexico?', options: ['Rose', 'Tulip', 'Poinsettia', 'Lotus'], correct: 2, answerLabel: 'Poinsettia', explanation: 'The poinsettia originates from Mexico and has become one of the world’s most recognisable Christmas plants.' },
+  { round: 0, type: 'choice', seconds: 20, title: 'How many wheels does Santa’s sleigh have?', options: ['Zero', 'Two', 'Four', 'Six'], correct: 0, answerLabel: 'Zero', explanation: 'Santa’s sleigh travels on runners, not wheels. Although the reindeer probably do most of the hard work!' },
+  { round: 0, type: 'choice', seconds: 20, title: 'Which reindeer has a glowing red nose?', options: ['Dasher', 'Comet', 'Rudolph', 'Blitzen'], correct: 2, answerLabel: 'Rudolph', explanation: 'Rudolph the red-nosed reindeer lights the way for Santa’s sleigh.' },
+  { round: 0, type: 'choice', seconds: 25, title: 'Which ocean is Christmas Island located in?', options: ['Atlantic Ocean', 'Arctic Ocean', 'Indian Ocean', 'Pacific Ocean'], correct: 2, answerLabel: 'Indian Ocean', explanation: 'Christmas Island was named after being sighted on Christmas Day in 1643.' },
+  { round: 1, type: 'choice', seconds: 25, title: 'In which country do Christmas celebrations famously start in September, during the “Ber” months?', options: ['Sweden', 'Philippines', 'Mexico', 'South Africa'], correct: 1, answerLabel: 'Philippines', explanation: 'In the Philippines, Christmas music and decorations can start appearing as early as September!' },
+  { round: 1, type: 'choice', seconds: 25, title: 'In Hindi, Christmas is often called “Bada Din”. What does Bada Din mean?', options: ['The Big Day', 'The Holy Night', 'The Day of Lights', 'The Winter Feast'], correct: 0, answerLabel: 'The Big Day', explanation: 'Bada Din means “the Big Day”, a name used for Christmas across India.' },
+  { round: 1, type: 'choice', seconds: 25, title: 'In South Africa, which cute tuxedo-wearing bird can you see on the beach on Christmas Day?', options: ['A flamingo', 'A penguin', 'An ostrich', 'A pelican'], correct: 1, answerLabel: 'A penguin', explanation: 'African penguins live along the South African coast, including Boulders Beach near Cape Town, enjoying sand and sunshine!' },
+  { round: 1, type: 'choice', seconds: 25, title: 'How do you say “Merry Christmas” in Spanish?', options: ['Bonjour', 'God Jul', 'Feliz Navidad', 'Maligayang Pasko'], correct: 2, answerLabel: 'Feliz Navidad', explanation: 'Feliz Navidad! (God Jul is Swedish, and Maligayang Pasko is Filipino.)' },
+  { round: 1, type: 'choice', seconds: 25, title: 'In Sweden, what giant straw animal is traditionally built at Christmas?', options: ['A horse', 'A goat', 'A moose', 'A bear'], correct: 1, answerLabel: 'A goat', explanation: 'Sweden’s famous Gävle Goat is a giant straw Christmas decoration that has become internationally famous.' },
+  { round: 2, type: 'choice', seconds: 30, title: 'Which P&O Cruises ship carries the world’s largest Union Flag on her bow, measuring 94 metres long?', options: ['Azura', 'Britannia', 'Ventura', 'Aurora'], correct: 1, answerLabel: 'Britannia', explanation: 'Britannia’s 94-metre Union Flag is the longest version of the flag anywhere in the world.' },
+  { round: 2, type: 'choice', seconds: 30, title: 'Which P&O Cruises ship is home to the world’s first gin distillery at sea?', options: ['Iona', 'Arcadia', 'Aurora', 'Azura'], correct: 0, answerLabel: 'Iona', explanation: 'Iona’s still is called Columba and produces Marabelle Gin.' },
+  { round: 2, type: 'choice', seconds: 30, title: 'From December 2026, which two P&O Cruises ships will welcome families on selected cruises for the first time?', options: ['Iona and Arvia', 'Britannia and Azura', 'Arcadia and Aurora', 'Ventura and Britannia'], correct: 2, answerLabel: 'Arcadia and Aurora', explanation: 'Both ships will continue offering adults-only cruises alongside selected family-friendly sailings.' },
+  { round: 2, type: 'choice', seconds: 30, title: 'Arvia was officially named in 2023 at a beachside ceremony on which Caribbean island?', options: ['Jamaica', 'Antigua', 'St Lucia', 'Barbados'], correct: 3, answerLabel: 'Barbados', explanation: 'Arvia’s godmother is singer Nicole Scherzinger.' },
+  { round: 2, type: 'text', seconds: 45, visual: 'N A I T R A B I N', title: 'Ship scramble! Rearrange these nine letters into the name of a P&O Cruises ship.', placeholder: 'Type the ship’s name', correct: ['britannia'], answerLabel: 'BRITANNIA', explanation: 'N A I T R A B I N rearranges to BRITANNIA. Fast fingers needed!' },
+  { round: 3, type: 'order', seconds: 60, title: 'Put the four Cunard Queens in the order they entered service, oldest first.', options: ['Queen Anne', 'Queen Mary 2', 'Queen Elizabeth', 'Queen Victoria'], correct: [1, 3, 2, 0], answerLabel: 'Queen Mary 2 → Queen Victoria → Queen Elizabeth → Queen Anne', explanation: '2004, 2007, 2010 and 2024. 250 points for each ship in the right place.' },
+  { round: 3, type: 'choice', seconds: 25, title: 'What colour are the funnels on Cunard’s famous Queens?', options: ['Blue', 'Red with a black top', 'Yellow', 'White'], correct: 1, answerLabel: 'Red with a black top', explanation: 'Cunard’s red and black funnels are recognised in ports all over the world.' },
+  { round: 3, type: 'choice', seconds: 30, title: 'Which Cunard ship is the largest in the fleet?', options: ['Queen Anne', 'Queen Victoria', 'Queen Mary 2', 'Queen Elizabeth'], correct: 2, answerLabel: 'Queen Mary 2', explanation: 'Queen Mary 2 remains Cunard’s largest ship by gross tonnage.' },
+  { round: 3, type: 'choice', seconds: 25, title: 'Which colour is traditionally associated with Cunard’s ship hulls?', options: ['White', 'Navy blue', 'Black', 'Green'], correct: 2, answerLabel: 'Black', explanation: 'A black hull and red funnels: classic Cunard.' },
+  { round: 3, type: 'choice', seconds: 35, title: 'Which Cunard ship offers the only regular transatlantic service between Southampton and New York?', options: ['Queen Anne', 'Queen Victoria', 'Queen Mary 2', 'Queen Elizabeth'], correct: 2, answerLabel: 'Queen Mary 2', explanation: 'Queen Mary 2 is the world’s only ocean liner still operating regular scheduled transatlantic crossings.' },
+  { round: 4, type: 'choice', seconds: 20, title: 'What is the nautical term for the left-hand side of a ship when facing forward?', options: ['Starboard', 'Port', 'Aft', 'Bow'], correct: 1, answerLabel: 'Port', explanation: 'Port is left and starboard is right when facing the bow.' },
+  { round: 4, type: 'choice', seconds: 25, title: 'The UN-recognised Day of the Seafarer is celebrated every year on which date?', options: ['1 May', '25 December', '25 June', '8 March'], correct: 2, answerLabel: '25 June', explanation: 'Every 25 June, the world says thank you to seafarers.' },
+  { round: 4, type: 'choice', seconds: 20, title: 'If Santa’s sleigh broke down in the middle of the ocean, which distress signal should he use?', options: ['Ho Ho Help!', 'SOS', 'LOL', 'ETA'], correct: 1, answerLabel: 'SOS', explanation: 'SOS is the internationally recognised Morse code distress signal. Even Santa might need a little help occasionally!' },
+  { round: 4, type: 'number', seconds: 60, title: 'P&O Cruises is the world’s oldest cruise line. In what year was P&O founded?', placeholder: 'Your best guess at the year', correct: 1837, answerLabel: '1837', explanation: 'Exact: 1,000 points; within 10 years: 500; within 25 years: 250.' },
+  { round: 4, type: 'memory', seconds: 45, study: 8, memory: ['🎁 Present', '🎄 Christmas tree', '🔔 Bell', '⭐ Star', '🍬 Candy cane', '🎅 Santa hat'], title: 'The grand finale! Which item was NOT on Santa’s tray?', options: ['Christmas tree', 'Candy cane', 'Snowman', 'Bell'], correct: 2, answerLabel: 'Snowman', explanation: 'The tray held a present, Christmas tree, bell, star, candy cane and Santa hat. No snowman!' },
+];
+
+/** Every quiz the host can run. Branding is used on the main screen and phones. */
+export const QUIZZES = {
+  dto: { id: 'dto', questions: QUESTIONS, rounds: ROUNDS, mark: 'DTO', name: 'DTO Big Christmas Quiz', title: 'The DTO Big <span>Christmas</span> Quiz', tagline: 'CARNIVAL UK · END OF YEAR SPECIAL', from: 'from all of us at DTO', short: 'DTO quiz', file: 'DTO-Christmas-Quiz' },
+  fleet: { id: 'fleet', questions: FLEET_QUESTIONS, rounds: FLEET_ROUNDS, mark: '⚓', name: 'Fleet Christmas Quiz', title: 'The Fleet <span>Christmas</span> Quiz', tagline: 'P&O CRUISES · CUNARD · CREW EDITION', from: 'from all of us', short: 'Fleet quiz', file: 'Fleet-Christmas-Quiz' },
+};
+
 export const BONUS = 250;
 export const TOTAL = QUESTIONS.length;
 
@@ -83,7 +125,7 @@ export const elapsedOf = (t, at) => Math.max(0, at - openOf(t) - (t.pz || []).re
  * removed: [pid]
  * Returns {table: [{pid,name,score,rank,last,bonus,bonuses,prevRank,right}], fastest: {[idx]: {pid,name,ms}}, right: {[idx]: n}}
  */
-export function standings(players, answers, timing, removed = []) {
+export function standings(players, answers, timing, removed = [], questions = QUESTIONS) {
   const gone = new Set(removed);
   const live = players.filter(p => !gone.has(p.pid));
   const ids = new Set(live.map(p => p.pid));
@@ -102,7 +144,7 @@ export function standings(players, answers, timing, removed = []) {
   const tot = new Map(live.map(p => [p.pid, { score: 0, before: 0, last: 0, bonus: false, bonuses: 0, right: 0 }]));
   const fastest = {}, rightCount = {};
   for (const idx of revealed) {
-    const q = QUESTIONS[idx], t = timing[idx], m = byQ[idx] || new Map();
+    const q = questions[idx], t = timing[idx], m = byQ[idx] || new Map();
     let best = null, n = 0;
     for (const a of m.values()) {
       const el = elapsedOf(t, a.at);
